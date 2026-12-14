@@ -1109,6 +1109,9 @@ class Handler(SimpleHTTPRequestHandler):
             if r is None:
                 return self._json(dict(error="未知接口"), 404)
             return self._json(r)
+        # 空字节会让 open() 直接抛 ValueError，连接被掐断、客户端拿到空响应
+        if "\x00" in p or "%00" in p.lower():
+            return self.send_error(400)
         # app/ 是静态根：下划线开头的临时产物、引擎日志、__pycache__ 不该被外部读到
         segs = [x for x in p.split("/") if x]
         if any(x.startswith(("_", ".")) or x in ("analysis_logs", "gtp_logs", "__pycache__")
@@ -1428,7 +1431,12 @@ class Handler(SimpleHTTPRequestHandler):
     def compare(self, b):
         if self.analysis is None:
             return dict(error=NO_ANALYSIS)
-        names = [n for n in (b.get("players") or []) if n][:3]
+        pl = b.get("players") or []
+        if isinstance(pl, str):
+            pl = [pl]
+        if not isinstance(pl, (list, tuple)):
+            return dict(error="对比棋手要传数组")
+        names = [n for n in pl if n][:3]
         if not names:
             return dict(error="没有指定对比棋手")
         items = []
@@ -1450,7 +1458,7 @@ class Handler(SimpleHTTPRequestHandler):
         return dict(move_number=len(norm_moves(b.get("moves"))) + 1,
                     color="B" if len(norm_moves(b.get("moves"))) % 2 == 0 else "W",
                     items=items,
-                    note=(ok[0]["basis"] and
+                    note=((ok[0]["basis"] if ok else None) and
                           "同局面对比：每人的概率都按自己的棋风重排并单独归一，"
                           "不能跨棋手相加；色环标出各自首选。统计风格模拟，非棋手本人。"))
 
