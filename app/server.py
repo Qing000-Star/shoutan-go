@@ -11,6 +11,9 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VERSION = "0.1.0"
+STARTED = time.time()
+
 APP = os.path.join(ROOT, "app")
 WORK = os.path.join(ROOT, "_work")
 PIPELINE = os.path.join(ROOT, "pipeline")
@@ -1036,6 +1039,21 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/api/moves":
             q = parse_qs(urlparse(self.path).query)
             return self.moves_of(q.get("id", [""])[0])
+        if p == "/api/health":
+            # 排障用：一眼看出「是没数据、没引擎，还是都正常」。
+            g = GDB
+            doc = load_doc() or {}
+            eng = getattr(self, "engine", None)
+            ana = getattr(self, "analysis", None)
+            return dict(
+                ok=True, version=VERSION, uptime=round(time.time() - STARTED),
+                players=len(doc.get("players") or {}), library=len(build_library()),
+                roster=len(roster_rows()),
+                games=len(g["meta"] or {}), with_moves=len(g["mv"] or {}),
+                engine=bool(eng and eng.proc and eng.proc.poll() is None),
+                analysis=bool(ana and ana.proc and ana.proc.poll() is None),
+                has_work=os.path.isdir(WORK), has_engine_dir=os.path.isdir(ENG),
+                has_feats=os.path.exists(os.path.join(WORK, "style_feats.json")))
         return None
 
     def do_GET(self):
