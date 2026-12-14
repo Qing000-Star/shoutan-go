@@ -378,27 +378,57 @@ class Engine:
         self.model, self.cfg = model, cfg
         self.proc = None
         self.lock = threading.Lock()
+        self.timed_out = False
+
+    TIMEOUT = 300.0
 
     def _start(self):
-        if self.proc and self.proc.poll() is None:
+        if self.proc and not self.timed_out and self.proc.poll() is None:
             return
+        self.timed_out = False
         self.proc = subprocess.Popen(
             [os.path.join(ENG, "katago.exe"), "gtp", "-model", self.model, "-config", self.cfg],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, encoding="utf-8", errors="replace", bufsize=1)
 
+    def _watch(self, secs):
+        """看门狗：引擎卡住时杀掉进程，让 readline 立刻返回，而不是永远挂着。"""
+        proc = self.proc
+        self.timed_out = False
+
+        def fire():
+            self.timed_out = True
+            try:
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait(timeout=3)
+            except Exception:
+                pass
+
+        timer = threading.Timer(secs, fire)
+        timer.daemon = True
+        timer.start()
+        return timer
+
     def cmd(self, s):
+        self._start()
         self.proc.stdin.write(s + "\n")
         self.proc.stdin.flush()
+        timer = self._watch(self.TIMEOUT)
         out = []
-        while True:
-            line = self.proc.stdout.readline()
-            if not line:
-                break
-            line = line.rstrip("\n")
-            if line == "":
-                break
-            out.append(line)
+        try:
+            while True:
+                line = self.proc.stdout.readline()
+                if not line:
+                    break
+                line = line.rstrip("\n")
+                if line == "":
+                    break
+                out.append(line)
+        finally:
+            timer.cancel()
+        if self.timed_out:
+            raise RuntimeError("棋引擎 %d 秒没有响应，已终止，下一条请求会重新拉起" % self.TIMEOUT)
         joined = "\n".join(out)
         if joined.startswith("?"):
             raise RuntimeError(f"GTP 拒绝 {s!r}: {joined}")
@@ -432,10 +462,14 @@ class Analysis:
         self.proc = None
         self.lock = threading.Lock()
         self.cache = {}
+        self.timed_out = False
+
+    TIMEOUT = 240.0
 
     def _start(self):
-        if self.proc and self.proc.poll() is None:
+        if self.proc and not self.timed_out and self.proc.poll() is None:
             return
+        self.timed_out = False
         self.proc = subprocess.Popen(
             [os.path.join(ENG, "katago.exe"), "analysis",
              "-model", self.model, "-config", self.cfg],
@@ -446,9 +480,32 @@ class Analysis:
         self._start()
         self.proc.stdin.write(json.dumps(q) + "\n")
         self.proc.stdin.flush()
+        proc = self.proc
+        self.timed_out = False
+
+        def fire():
+            self.timed_out = True
+            try:
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait(timeout=3)
+            except Exception:
+                pass
+
+        timer = threading.Timer(self.TIMEOUT, fire)
+        timer.daemon = True
+        timer.start()
+        try:
+            return self._read_response()
+        finally:
+            timer.cancel()
+
+    def _read_response(self):
         while True:
             line = self.proc.stdout.readline()
             if not line:
+                if self.timed_out:
+                    raise RuntimeError("分析引擎 %d 秒没有响应，已终止，下一条请求会重新拉起" % self.TIMEOUT)
                 raise RuntimeError("analysis 进程退出")
             line = line.strip()
             if not line.startswith("{"):
@@ -1223,7 +1280,10 @@ class Handler(SimpleHTTPRequestHandler):
             return dict(error="这局着法不全")
         size = 19
         komi = float(m.get("komi") or 7.5)
-        pols = self.analysis.policy_turns(moves, size, komi, 1)
+        try:
+            pols = self.analysis.policy_turns(moves, size, komi, 1)
+        except Exception as e:
+            return dict(error="复盘失败：%s" % e)
 
         doc = load_doc() or {}
         me = (doc.get("players") or {}).get(name) or {}
