@@ -47,8 +47,9 @@
     const c = el("article", "pcard");
     c.tabIndex = 0;
     const top = el("div", "pc-top");
-    top.appendChild(el("span", "pc-cn", x.cn || x.name));
-    if (x.cn) top.appendChild(el("span", "pc-ro", x.name));
+    const nm = x.display || x.name;
+    top.appendChild(el("span", "pc-cn", x.cn || nm));
+    if (x.cn) top.appendChild(el("span", "pc-ro", nm));
     c.appendChild(top);
 
     const meta = el("div", "pc-meta", [x.school, x.group].filter(Boolean).join(" · ") || "档案未登记棋院");
@@ -61,7 +62,7 @@
       s.appendChild(document.createTextNode(" " + k));
       st.appendChild(s);
     };
-    const nRes = x.n_res != null ? x.n_res : x.n_games;
+    const nRes = x.n_res || x.archive_games || x.n_games;
     add(nRes != null ? nRes : "—", "局");
     add(x.rate != null ? (x.rate * 100).toFixed(0) + "%" : "—", "胜");
     add(pct(x.hit1), "首位");
@@ -79,11 +80,11 @@
     const d = $("#drawer"), b = $("#drawerbody");
     b.innerHTML = "";
     b.appendChild(el("p", "dw-kicker", x.group ? "棋手库 · " + x.group : "棋手档案"));
-    b.appendChild(el("h2", "dw-name", x.cn || x.name));
-    b.appendChild(el("p", "dw-sub", [x.cn ? x.name : "", x.school].filter(Boolean).join(" · ") || "棋院未登记"));
+    b.appendChild(el("h2", "dw-name", x.cn || x.display || x.name));
+    b.appendChild(el("p", "dw-sub", [x.cn ? (x.display || x.name) : "", x.school].filter(Boolean).join(" · ") || "棋院未登记"));
 
     const stats = el("div", "dw-stats");
-    [["档案对局", x.n_res], ["胜负", x.n_res ? x.win + " 胜 " + x.loss + " 负" : "—"],
+    [["档案对局", x.n_res || x.archive_games], ["胜负", x.n_res ? x.win + " 胜 " + x.loss + " 负" : "—"],
       ["档案胜率", x.rate != null ? (x.rate * 100).toFixed(1) + "%" : "—"],
       ["建模局数", x.n_games], ["首位命中", pct(x.hit1)], ["平均名次", num(x.mean_rank, 2)]].forEach(([k, v]) => {
       const s = el("div", "dw-stat");

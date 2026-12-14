@@ -184,8 +184,40 @@ def roster_cn():
     return _ROSTER_CN
 
 
+def _cn_ok(s):
+    """档案里的中文名字段大量是「未收录（待核验）」这类占位，不能当成名字用。"""
+    s = (s or "").strip()
+    return bool(s) and not ("未收录" in s or "未提供" in s or "待核验" in s)
+
+
+_ROSTER_ROWS = None
+
+
+def roster_rows():
+    """棋手库名册（罗马字 → 整行），名字解析与档案卡都要用。"""
+    global _ROSTER_ROWS
+    if _ROSTER_ROWS is not None:
+        return _ROSTER_ROWS
+    d = {}
+    try:
+        import csv
+        with open(os.path.join(ROOT, "棋手库_v1.csv"), encoding="utf-8-sig") as f:
+            for r in csv.DictReader(f):
+                ro = (r.get("name_ro") or "").strip()
+                if ro:
+                    d[ro] = r
+    except Exception:
+        pass
+    _ROSTER_ROWS = d
+    return d
+
+
 def resolve_player(name):
-    """把用户输入的名字落到特征表的键上：中文名、罗马字、大小写、唯一子串都认。"""
+    """把用户输入的名字落到特征表的键上：中文名、罗马字、大小写、唯一子串都认。
+
+    档案里确有重名（林汉杰、中野宽也、李维各有两条），所以中文名命中多个键时
+    取有画像且对局多的那个；都没有画像就返回 None（宁可不认，也不张冠李戴）。
+    """
     doc = load_doc() or {}
     P = doc.get("players") or {}
     if not name:
@@ -193,9 +225,21 @@ def resolve_player(name):
     n = str(name).strip()
     if n in P:
         return n
-    for ro, cn in roster_cn().items():
-        if cn == n and ro in P:
-            return ro
+    if not _cn_ok(n):
+        return None
+    cands = [ro for ro, cn in roster_cn().items() if cn == n]
+    if cands:
+        # 有画像的优先，其次按档案对局数：同一个中文名在档案里可能对到两个人
+        def _weight(k):
+            v = P.get(k) or {}
+            if v.get("n_games"):
+                return 10 ** 6 + v["n_games"]
+            try:
+                return int(roster_rows().get(k, {}).get("games") or 0)
+            except Exception:
+                return 0
+        cands.sort(key=_weight, reverse=True)
+        return cands[0]
     low = n.lower().replace(" ", "").replace("·", "")
     for k in P:
         if k.lower().replace(" ", "") == low:
@@ -258,13 +302,17 @@ def build_library():
         r = roster.get(name) or {}
         nx = nb_players.get(name) or {}
         w, l = rec.get(name, [0, 0])
+        # 有一条名册记录没有罗马字，键名成了「未提供（站点以中文名记录）」：显示时换回中文名
+        disp = (r.get("name_cn") or name) if name.startswith("未提供") else name
         items.append(dict(
             name=name,
+            display=disp,
             cn=(r.get("name_cn") or roster_cn().get(name)
                 or (name if re.search(r"[\u4e00-\u9fff]", name) else "")),
             school=r.get("school") or "",
             group=r.get("group") or "",
             in_roster=bool(r),
+            archive_games=int(r.get("games") or 0),
             n_games=v.get("n_games"),
             n_pos=v.get("n_pos"),
             hit1=v.get("hit1"),
@@ -293,8 +341,11 @@ def build_library():
             continue
         w, l = rec.get(name, [0, 0])
         items.append(dict(
-            name=name, cn=r.get("name_cn") or "", school=r.get("school") or "",
+            name=name,
+            display=(r.get("name_cn") or name) if name.startswith("未提供") else name,
+            cn=r.get("name_cn") or "", school=r.get("school") or "",
             group=r.get("group") or "", in_roster=True,
+            archive_games=int(r.get("games") or 0),
             n_games=None, n_pos=None, hit1=None, hit3=None, mean_rank=None,
             star_first=None, line3=None, line4=None,
             win=w, loss=l, n_res=(w + l),
@@ -740,19 +791,48 @@ def tilt_dot(B, x, y, last, t, w, size=19):
     return sum(a * b for a, b in zip(w, f))
 
 
+_GT_RE = re.compile(r"^(?:[A-HJ-T](?:[1-9]|1[0-9])|PASS)$")
+
+
 def norm_moves(raw):
-    """前端传 [["B","Q16"],...] 或 ["Q16",...]，统一成 GTP 着法列表。"""
+    """前端传 [["B","Q16"],...] 或 ["Q16",...]，统一成 GTP 着法列表。
+
+    非字符串、非法坐标一律丢弃（旧版会把 "abc" 拆成 a/b/c 送给引擎，
+    引擎报错后变成 500）。最多保留 500 手，超出的对局本身也不正常。
+    """
+    if not isinstance(raw, (list, tuple)):
+        return []
     out = []
-    for m in raw or []:
-        if isinstance(m, (list, tuple)):
-            out.append(str(m[1]).upper())
+    for m in list(raw)[:500]:
+        if isinstance(m, (list, tuple)) and len(m) >= 2:
+            s = m[1]
         else:
-            out.append(str(m).upper())
+            s = m
+        if not isinstance(s, str):
+            continue
+        s = s.strip().upper()
+        if _GT_RE.match(s):
+            out.append(s)
     return out
 
 
 def clamp(v, lo, hi):
     return lo if v < lo else hi if v > hi else v
+
+
+def num(v, default, lo=None, hi=None, cast=float):
+    """把外部参数收成一个合法数字：坏值用默认，NaN/Inf 用默认，再夹到区间。"""
+    try:
+        x = cast(v)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if x != x or x in (float("inf"), float("-inf")):
+        return default
+    if lo is not None:
+        x = max(lo, x)
+    if hi is not None:
+        x = min(hi, x)
+    return x
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -779,10 +859,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass          # 前端取消/刷新时连接已断，不该刷一堆 traceback
 
-    def do_GET(self):
-        p = urlparse(self.path).path
+    def _api_get(self, p):
+        """返回 dict；未知接口返回 None。异常由 do_GET 统一兜成 JSON。"""
         if p == "/api/players":
             doc = load_doc() or {}
             rows = []
@@ -792,22 +875,37 @@ class Handler(SimpleHTTPRequestHandler):
                                  hit1=v.get("hit1"), line4=v.get("line4"),
                                  mean_rank=v.get("mean_rank")))
             rows.sort(key=lambda r: -(r.get("n_games") or 0))
-            return self._json(dict(players=rows, n=len(rows),
-                                   roster_n=len(build_library()),
-                                   meta=doc.get("meta") or {},
-                                   err=None if rows else "特征表为空，先跑 pipeline/s7_features.py"))
+            return dict(players=rows, n=len(rows),
+                        roster_n=len(build_library()),
+                        meta=doc.get("meta") or {},
+                        err=None if rows else "特征表为空，先跑 pipeline/s7_features.py")
         if p == "/api/library":
             items = build_library()
-            return self._json(dict(n=len(items), items=items,
-                                   stability=_STAB, cohort=_COHORT,
-                                   note="按 10 项可量化特征建档；仅统计意义上近似，不代表棋手本人。"))
+            return dict(n=len(items), items=items,
+                        stability=_STAB, cohort=_COHORT,
+                        note="按 10 项可量化特征建档；仅统计意义上近似，不代表棋手本人。")
         if p == "/api/games":
             q = parse_qs(urlparse(self.path).query)
             nm = resolve_player(q.get("player", [""])[0])
-            return self._json(self.games(nm or "", int(q.get("limit", ["30"])[0])))
+            limit = int(num(q.get("limit", ["30"])[0], 30, 1, 500, int))
+            return self.games(nm or "", limit)
         if p == "/api/moves":
             q = parse_qs(urlparse(self.path).query)
-            return self._json(self.moves_of(q.get("id", [""])[0]))
+            return self.moves_of(q.get("id", [""])[0])
+        return None
+
+    def do_GET(self):
+        p = urlparse(self.path).path
+        if p.startswith("/api/"):
+            try:
+                r = self._api_get(p)
+            except (ValueError, TypeError, OverflowError) as e:
+                return self._json(dict(error="参数不合法：%s" % e), 400)
+            except Exception as e:
+                return self._json(dict(error="服务端错误：%s" % e), 500)
+            if r is None:
+                return self._json(dict(error="未知接口"), 404)
+            return self._json(r)
         if p in ("/desktop", "/desktop/"):
             self.path = "/desktop.html"
         if p in ("/", ""):
@@ -816,11 +914,24 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         p = urlparse(self.path).path
-        n = int(self.headers.get("Content-Length", 0))
+        n = int(self.headers.get("Content-Length", 0) or 0)
+        if n > 4 * 1024 * 1024:
+            # 先把过大的请求体读掉再回 413，否则客户端还在写、服务端已经关了，
+            # 浏览器/urllib 会看到连接被重置而不是一条清楚的错误。
+            left = n
+            while 0 < left <= 16 * 1024 * 1024:
+                chunk = self.rfile.read(min(65536, left))
+                if not chunk:
+                    break
+                left -= len(chunk)
+            self.close_connection = True
+            return self._json(dict(error="请求体过大（上限 4MB）"), 413)
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
         except Exception:
             return self._json(dict(error="请求体不是合法 JSON"), 400)
+        if not isinstance(body, dict):
+            return self._json(dict(error="请求体必须是 JSON 对象"), 400)
         try:
             if p == "/api/ai":
                 return self._json(self.ai(body))
@@ -832,6 +943,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(self.review(body))
             if p == "/api/postgame":
                 return self._json(self.postgame(body))
+        except (ValueError, TypeError, OverflowError) as e:
+            return self._json(dict(error="参数不合法：%s" % e), 400)
         except Exception as e:
             return self._json(dict(error=str(e)), 500)
         return self._json(dict(error="未知接口"), 404)
@@ -841,11 +954,21 @@ class Handler(SimpleHTTPRequestHandler):
         if self.engine is None:
             return dict(error=NO_ENGINE)
         moves = norm_moves(b.get("moves"))
-        size = int(b.get("size", 19))
-        komi = float(b.get("komi", 7.5))
-        visits = int(b.get("visits", 200))
+        try:
+            size = int(b.get("size", 19))
+        except (TypeError, ValueError):
+            size = 19
+        komi = float(num(b.get("komi", 7.5), 7.5, -100, 100))
+        visits = int(num(b.get("visits", 200), 200, 1, 2000, int))
+        if size != 19:
+            # 引擎切换棋盘尺寸要重载模型（实测 5 秒），而棋谱与棋风档案都是 19 路：
+            # 直接拒绝，既诚实又不会把下一次 19 路请求拖慢。
+            return dict(error="AI 对弈目前只支持 19 路", size=size)
         color = "B" if len(moves) % 2 == 0 else "W"
-        mv = self.engine.genmove(moves, size, komi, visits, color)
+        try:
+            mv = self.engine.genmove(moves, size, komi, visits, color)
+        except Exception as e:
+            return dict(error="引擎拒绝这个请求：%s" % e)
         return dict(move=mv, color=color, visits=visits)
 
     # ---- 棋风预测 ----
@@ -854,10 +977,14 @@ class Handler(SimpleHTTPRequestHandler):
             return dict(error=NO_ANALYSIS)
         moves = norm_moves(b.get("moves"))
         name = resolve_player(b.get("player"))
-        size = int(b.get("size", 19))
-        komi = float(b.get("komi", 7.5))
-        top = int(b.get("top", 6))
-        lam = float(b.get("lam", 1.0))
+        if not b.get("player"):
+            return dict(error="先选一位棋手，再问「他会怎么下」")
+        size = int(num(b.get("size", 19), 19, 9, 19, int))
+        komi = float(num(b.get("komi", 7.5), 7.5, -100, 100))
+        top = int(num(b.get("top", 6), 6, 1, 20, int))
+        lam = float(num(b.get("lam", 1.0), 1.0, 0.0, 10.0))
+        if size != 19:
+            return dict(error="棋风预测目前只支持 19 路", size=size)
         t = len(moves) + 1
 
         doc = load_doc()
@@ -865,13 +992,22 @@ class Handler(SimpleHTTPRequestHandler):
             return dict(error="风格特征表还没生成：先跑 pipeline/s7_features.py")
         P = doc.get("players") or {}
         if name not in P:
+            if name:
+                row = roster_rows().get(name) or {}
+                return dict(error="「%s」没有落子画像（档案 %s 局，够不上建模门槛）"
+                                 % (row.get("name_cn") or name, row.get("games") or "少量"),
+                            player=b.get("player"))
             return dict(error="棋手库未收录该棋手", player=b.get("player"),
                         hint="可以写中文名（柯洁）或罗马字（Ke Jie）",
                         players=sorted(P)[:20])
         me, pop = P[name], (doc.get("population") or {})
         ppts, ptot = pop_points(doc)
 
-        pol, root, _ = self.analysis.policy(moves, size, komi, 1)
+        try:
+            pol, root, _ = self.analysis.policy(moves, size, komi, 1)
+        except Exception as e:
+            return dict(error="引擎读不了这个局面（着法可能非法或手数过多）：%s" % e,
+                        player=name, move_number=t)
         cand = sorted(((idx_to_gtp(i), pol[i]) for i in range(min(361, len(pol)))),
                       key=lambda z: -z[1])
         rank = {m: k + 1 for k, (m, _) in enumerate(cand)}
@@ -901,7 +1037,7 @@ class Handler(SimpleHTTPRequestHandler):
             w = prior * (r_line ** lam_line) * (r_pt ** lam_pt)
             hm = 1.0
             if tw:
-                hm = math.exp(tilt_dot(board, x, y, lastmv, t, tw, size))
+                hm = math.exp(min(50.0, tilt_dot(board, x, y, lastmv, t, tw, size)))
                 w *= hm
             scored.append((m, w, prior, rank[m], r_line, r_pt, cnt, hm))
         scored.sort(key=lambda z: -z[1])
@@ -1123,11 +1259,13 @@ class Handler(SimpleHTTPRequestHandler):
             komi = float(m.get("komi") or 7.5)
         else:
             moves = norm_moves(b.get("moves"))
-            size = int(b.get("size", 19))
-            komi = float(b.get("komi", 7.5))
+            size = int(num(b.get("size", 19), 19, 9, 19, int))
+            komi = float(num(b.get("komi", 7.5), 7.5, -100, 100))
         if len(moves) < 6:
             return dict(error="至少 6 手才能复盘")
-        visits = max(4, min(120, int(b.get("visits", 30))))
+        if len(moves) > 500:
+            return dict(error="手数过多（上限 500 手）")
+        visits = int(num(b.get("visits", 30), 30, 4, 120, int))
         t0 = time.time()
         try:
             wr = self.analysis.winrates(moves, size, komi, visits)
@@ -1199,7 +1337,11 @@ def main():
     print(f"M1 本地服务  http://127.0.0.1:{args.port}   棋手 {n} 位", flush=True)
 
     def warm():
-        """首屏预热：把棋手库与棋谱索引先建好，免得第一次点开卡 1 秒。"""
+        """首屏预热：棋手库、棋谱索引，以及两个引擎进程。
+
+        引擎首次 genmove 要加载模型、初始化 GPU（实测约 5 秒）。不预热的话
+        用户下第一手要干等 5 秒，还以为是卡死了。
+        """
         t0 = time.time()
         try:
             build_library()
@@ -1207,7 +1349,32 @@ def main():
         except Exception as e:
             print("! 预热失败", e, flush=True)
             return
-        print("预热完成 %.1fs" % (time.time() - t0), flush=True)
+        print("数据预热完成 %.1fs" % (time.time() - t0), flush=True)
+        t1 = time.time()
+
+        def warm_engine():
+            if Handler.engine is None:
+                return
+            try:
+                Handler.engine.genmove([], 19, 7.5, 8, "B")
+            except Exception as e:
+                print("! 对弈引擎预热失败（首手会慢几秒）", e, flush=True)
+
+        def warm_analysis():
+            if Handler.analysis is None:
+                return
+            try:
+                Handler.analysis.policy([], 19, 7.5, 1)
+            except Exception as e:
+                print("! 分析引擎预热失败（首次判断会慢几秒）", e, flush=True)
+
+        # 两个进程各自要加载模型，并行预热把 11 秒压到 6 秒左右
+        ts = [threading.Thread(target=f, daemon=True) for f in (warm_engine, warm_analysis)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(60)
+        print("引擎预热完成 %.1fs" % (time.time() - t1), flush=True)
     threading.Thread(target=warm, daemon=True).start()
     srv.serve_forever()
 
