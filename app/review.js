@@ -1,6 +1,7 @@
 /*
  * 复盘室：选局 → 服务端逐手分析 → 本地回放 */
 const hesc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const komiOf = (v) => (v === null || v === undefined || v === "" || isNaN(+v)) ? 7.5 : +v;
 const $ = id => document.getElementById(id);
 const SIZE = 19;
 const game = new GoGame(SIZE);
@@ -91,7 +92,7 @@ async function loadReview() {
   const player = $("player").value;
 
   state.loading = true;
-  $("gmeta").textContent = `${meta.event || "对局"} · ${meta.moves} 手 · 贴目 ${meta.komi || "?"} · ${meta.result || "?"}`;
+  $("gmeta").textContent = `${meta.event || "对局"} · ${meta.moves} 手 · 贴目 ${meta.komi ?? "?"} · ${meta.result || "?"}`;
   $("summary").innerHTML = `<p class="empty">正在分析 ${meta.moves} 手（约 ${(meta.moves * 0.022).toFixed(0)} 秒）…</p>`;
   $("moveList").innerHTML = `<p class="empty">分析中…</p>`;
 
@@ -117,7 +118,7 @@ async function loadReview() {
   state.n = r.summary.n;
   state.own = r.summary.n_own;
   state.color = r.summary.color;
-  state.komi = meta.komi || 7.5;
+  state.komi = komiOf(meta.komi);
   state.summary = r.summary;
   state.loading = false;
 
@@ -305,7 +306,7 @@ function triStyle(player, n) {
   const pr = api("/api/predict", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ moves, player, top: 3, size: SIZE, komi: state.komi || 7.5 }),
+    body: JSON.stringify({ moves, player, top: 3, size: SIZE, komi: komiOf(state.komi) }),
   }).catch(() => null);
   TRIC.set(key, pr);
   return pr;

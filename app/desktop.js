@@ -1,6 +1,7 @@
 /*
  * 手谈 · 风格棋室 —— 桌面端逻辑：对弈 / 答复 / 候选 / 复盘 */
 const hesc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const komiOf = (v) => (v === null || v === undefined || v === "" || isNaN(+v)) ? 7.5 : +v;
 const el = (id) => document.getElementById(id);
 const game = new GoGame(19);
 const view = new BoardView(el("board"), game);
@@ -361,7 +362,7 @@ async function loadGame(id) {
   try {
     const j = await get(`/api/moves?id=${encodeURIComponent(id)}`);
     game.reset();
-    game.komi = j.komi || 7.5;
+    game.komi = komiOf(j.komi);
     S.black = j.black; S.white = j.white;
     for (const s of j.moves) {
       const xy = fromGtp(s, game.size);

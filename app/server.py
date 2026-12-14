@@ -982,6 +982,16 @@ def num(v, default, lo=None, hi=None, cast=float):
     return x
 
 
+def komi_of(v, default=7.5):
+    """贴目 0 是合法值（古谱/让子），不能用 `or` 兜底成 7.5。"""
+    if v is None or v == "":
+        return float(default)
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return float(default)
+
+
 class Handler(SimpleHTTPRequestHandler):
     engine = None
     analysis = None
@@ -1279,7 +1289,7 @@ class Handler(SimpleHTTPRequestHandler):
         mv = [to_gtp(v) for _, v in split_mv(raw)]
         return dict(id=gid, black=m.get("black"), white=m.get("white"),
                     date=norm_date(m.get("date")), event=m.get("event"), result=m.get("result"),
-                    komi=m.get("komi") or 7.5, size=m.get("size") or 19,
+                    komi=komi_of(m.get("komi")), size=m.get("size") or 19,
                     n=len(mv), moves=mv)
 
     def review(self, b):
@@ -1297,7 +1307,7 @@ class Handler(SimpleHTTPRequestHandler):
         if len(moves) < 20:
             return dict(error="这局着法不全")
         size = 19
-        komi = float(m.get("komi") or 7.5)
+        komi = komi_of(m.get("komi"))
         try:
             pols = self.analysis.policy_turns(moves, size, komi, 1)
         except Exception as e:
@@ -1423,7 +1433,7 @@ class Handler(SimpleHTTPRequestHandler):
             from sgfutil import split_mv, to_gtp
             moves = [to_gtp(v) for _, v in split_mv(g["mv"].get(gid) or "")]
             size = 19
-            komi = float(m.get("komi") or 7.5)
+            komi = komi_of(m.get("komi"))
         else:
             moves = norm_moves(b.get("moves"))
             size = int(num(b.get("size", 19), 19, 9, 19, int))
@@ -1474,6 +1484,7 @@ class Handler(SimpleHTTPRequestHandler):
                     avg=dict(B=avg("B"), W=avg("W")),
                     note=("胜率按黑方计（0–100 = 黑方胜率），每手 %d visits；"
                           "这是引擎的胜负判断，和棋风模拟是两件事。" % visits))
+
 
 def main():
     ap = argparse.ArgumentParser()
