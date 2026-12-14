@@ -118,6 +118,24 @@ def main():
         return f"申真谞 → {d['player']}（{d['n']} 局）"
     check("中文名反查", cn_games)
 
+    # 2c 只有编号的深链（古谱：贴目 0 是合法值，不能被兜底成 7.5）
+    def deep_link():
+        st, raw = get(base, "/api/game?id=10zh")
+        d = json.loads(raw)
+        assert d.get("player"), d
+        assert d.get("komi") == 0.0, d
+        assert d.get("moves") == 254, d
+        return f"{d['player']} vs {d['white']}，{d['moves']} 手，贴目 {d['komi']}"
+    check("深链反查", deep_link)
+
+    def komi_zero():
+        st, d = post(base, "/api/review", {"id": "10zh", "top": 1})
+        assert "error" not in d, d.get("error")
+        assert d.get("komi") == 0.0, d.get("komi")
+        assert len(d.get("moves") or []) == 254, len(d.get("moves") or [])
+        return f"komi={d['komi']}，{len(d['moves'])} 手"
+    check("古谱贴目", komi_zero)
+
     # 3 风格预测
     def predict():
         st, d = post(base, "/api/predict",

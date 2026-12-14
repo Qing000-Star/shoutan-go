@@ -35,7 +35,7 @@ python tools/api_selftest.py   # 服务起来后：喂脏数据，确认没有 5
 验收：
 
 ```bash
-python pipeline/smoke_test.py      # 起临时服务，打 15 个接口，应 15/15 通过
+python pipeline/smoke_test.py      # 起临时服务，打 17 个接口，应 17/17 通过
 ```
 首次启动加载 KataGo 权重约 5–10 秒；之后每手预测约 **80 毫秒**。
 
