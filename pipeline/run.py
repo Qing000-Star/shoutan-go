@@ -1,6 +1,6 @@
 """统一入口：把 s6/s7/s8/s9 与 app 服务收在一个命令里，并维护数据清单。
 
-用法（在 D:\\新建文件夹 下）：
+用法（在仓库根目录下）：
   python pipeline/run.py status                  # 看 _work 里各产物的状态
   python pipeline/run.py audit                   # 校对着法标注与断点文件，修掉半截数据
   python pipeline/run.py annot --layer M         # 继续跑棋风标注（可断点续跑）

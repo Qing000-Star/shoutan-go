@@ -1,3 +1,4 @@
+const hesc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const game = new GoGame(19);
 const view = new BoardView(document.getElementById("board"), game);
 
@@ -178,7 +179,7 @@ async function predict() {
     setStatus("就绪");
   } catch (e) {
     setStatus("推演失败：" + e.message);
-    predictEl.innerHTML = `<p class="empty">推演失败：${e.message}</p>`;
+    predictEl.innerHTML = `<p class="empty">推演失败：${hesc(e.message)}</p>`;
   }
   redraw();
 }
@@ -213,7 +214,7 @@ async function compare(names) {
     setStatus("就绪");
   } catch (e) {
     setStatus("推演失败：" + e.message);
-    predictEl.innerHTML = `<p class="empty">推演失败：${e.message}</p>`;
+    predictEl.innerHTML = `<p class="empty">推演失败：${hesc(e.message)}</p>`;
   }
   redraw();
 }

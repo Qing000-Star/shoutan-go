@@ -1,4 +1,6 @@
-/* 手谈 · 风格棋室 —— 桌面端逻辑：对弈 / 答复 / 候选 / 复盘 */
+/*
+ * 手谈 · 风格棋室 —— 桌面端逻辑：对弈 / 答复 / 候选 / 复盘 */
+const hesc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const el = (id) => document.getElementById(id);
 const game = new GoGame(19);
 const view = new BoardView(el("board"), game);
@@ -138,7 +140,7 @@ async function predict(force) {
     st(`候选已更新 · 第 ${j.move_number} 手`);
   } catch (e) {
     if (seq !== S.predSeq) return;
-    el("cands").innerHTML = `<p class="empty">推演失败：${e.message}</p>`;
+    el("cands").innerHTML = `<p class="empty">推演失败：${hesc(e.message)}</p>`;
     st("推演失败：" + e.message);
   }
 }

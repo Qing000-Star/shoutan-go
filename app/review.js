@@ -1,4 +1,6 @@
-/* 复盘室：选局 → 服务端逐手分析 → 本地回放 */
+/*
+ * 复盘室：选局 → 服务端逐手分析 → 本地回放 */
+const hesc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const $ = id => document.getElementById(id);
 const SIZE = 19;
 const game = new GoGame(SIZE);
@@ -58,9 +60,13 @@ async function loadGames(name, wantGame) {
   $("gmeta").textContent = "载入对局…";
   const data = await api("/api/games?player=" + encodeURIComponent(name));
   if (!data.games.length) {
-    $("gmeta").textContent = "这位棋手没有 100–420 手的可用对局。";
+    $("gmeta").textContent = data.n_all
+      ? `档案里有 ${data.n_all} 局，但没有 100–420 手且日期可识别的对局可复盘。`
+      : "这位棋手没有可复盘的存档对局。";
     return;
   }
+  $("gmeta").textContent = `可选 ${data.n} 局` +
+    (data.n_all && data.n_all !== data.n ? ` · 档案共 ${data.n_all} 局` : "") + "，选一局开始。";
   for (const g of data.games) {
     const isBlack = g.black === name;
     const o = document.createElement("option");
@@ -97,12 +103,12 @@ async function loadReview() {
       body: JSON.stringify({ id: meta.id, player }),
     });
   } catch (e) {
-    $("summary").innerHTML = `<p class="empty">分析失败：${e.message}</p>`;
+    $("summary").innerHTML = `<p class="empty">分析失败：${hesc(e.message)}</p>`;
     state.loading = false;
     return;
   }
   if (r.error) {
-    $("summary").innerHTML = `<p class="empty">${r.error}</p>`;
+    $("summary").innerHTML = `<p class="empty">${hesc(r.error)}</p>`;
     state.loading = false;
     return;
   }
@@ -192,11 +198,11 @@ async function runCompare() {
       body: JSON.stringify({ moves, players: [me, other], top: 2, size: SIZE }),
     });
   } catch (e) {
-    if (seq === cmpSeq) $("cmpOut").innerHTML = `<p class="empty">失败：${e.message}</p>`;
+    if (seq === cmpSeq) $("cmpOut").innerHTML = `<p class="empty">失败：${hesc(e.message)}</p>`;
     return;
   }
   if (seq !== cmpSeq || step !== state.step) return;   // 已经翻到别的手了
-  if (r.error) { $("cmpOut").innerHTML = `<p class="empty">${r.error}</p>`; return; }
+  if (r.error) { $("cmpOut").innerHTML = `<p class="empty">${hesc(r.error)}</p>`; return; }
   renderCompare(r, step);
 }
 

@@ -304,11 +304,16 @@ def build_library():
         w, l = rec.get(name, [0, 0])
         # 有一条名册记录没有罗马字，键名成了「未提供（站点以中文名记录）」：显示时换回中文名
         disp = (r.get("name_cn") or name) if name.startswith("未提供") else name
+        if not _cn_ok(disp):
+            disp = name
+        cn = (r.get("name_cn") or roster_cn().get(name)
+              or (name if re.search(r"[\u4e00-\u9fff]", name) else ""))
+        if not _cn_ok(cn):
+            cn = ""            # 「未收录（待核验）」这类占位串不能当中文名显示
         items.append(dict(
             name=name,
             display=disp,
-            cn=(r.get("name_cn") or roster_cn().get(name)
-                or (name if re.search(r"[\u4e00-\u9fff]", name) else "")),
+            cn=cn,
             school=r.get("school") or "",
             group=r.get("group") or "",
             in_roster=bool(r),
@@ -343,7 +348,7 @@ def build_library():
         items.append(dict(
             name=name,
             display=(r.get("name_cn") or name) if name.startswith("未提供") else name,
-            cn=r.get("name_cn") or "", school=r.get("school") or "",
+            cn=(r.get("name_cn") if _cn_ok(r.get("name_cn")) else ""), school=r.get("school") or "",
             group=r.get("group") or "", in_roster=True,
             archive_games=int(r.get("games") or 0),
             n_games=None, n_pos=None, hit1=None, hit3=None, mean_rank=None,
@@ -723,22 +728,104 @@ ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 
 
 def date_key(d):
-    """只认 ISO 日期；不可解析的日期排到最后。"""
-    m = ISO_DATE.match(d or "")
-    return d if m else "0000-00-00"
+    """按归一化日期排序：只有年/月的补 01 参与比较，不可解析的排最后。"""
+    n = norm_date(d)
+    if not n:
+        return "0000-00-00"
+    return n if len(n) == 10 else (n + "-01" if len(n) == 7 else n + "-01-01")
+
+
+def norm_date(d):
+    """源谱日期写法很杂，统一成 YYYY-MM-DD / YYYY-MM / YYYY。
+
+    实测见过的写法：2009-12-24、2020.1.13、2019/1/8、20080401、2011-01-26,27
+    （多日赛）、30/06/2013、20-07-2019、3.11.2014、1926-9-27~10-18、2010 年、
+    以及「0年0月0日 上午 0:0」这类脏数据。日/月都有歧义又无法判断时只保留年份——
+    宁可少一天，也不要把 3 月 11 日写成 11 月 3 日。
+    """
+    s = (d or "").strip()
+    if not s or s.count("\ufffd"):
+        return ""
+    s = s.replace("年", "-").replace("月", "-").replace("日", "-")
+    s = re.split(r"[,~（(]|\s", s)[0].strip(" -./")
+    if not s:
+        return ""
+
+    def ymd(y, mo, da):
+        if 1600 <= y <= 2025 and 1 <= mo <= 12 and 1 <= da <= 31:
+            return "%04d-%02d-%02d" % (y, mo, da)
+        return ""
+
+    m = re.match(r"^(\d{4})(\d{2})(\d{2})$", s)          # 20080401
+    if m:
+        return ymd(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    m = re.match(r"^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$", s)
+    if m:
+        return ymd(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    m = re.match(r"^(\d{1,2})[-./](\d{1,2})[-./](\d{4})$", s)
+    if m:
+        a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if a > 12 and b <= 12:
+            return ymd(y, b, a)                              # 30/06/2013
+        if b > 12 and a <= 12:
+            return ymd(y, a, b)                              # 06/30/2013
+        return "%04d" % y if 1600 <= y <= 2025 else ""       # 日月都像月份：只留年
+    m = re.match(r"^(\d{4})[-./](\d{1,2})$", s)             # 1842-03
+    if m and 1600 <= int(m.group(1)) <= 2025 and 1 <= int(m.group(2)) <= 12:
+        return "%04d-%02d" % (int(m.group(1)), int(m.group(2)))
+    m = re.match(r"^(\d{4})$", s)                            # 只有年份
+    if m and 1600 <= int(m.group(1)) <= 2025:
+        return m.group(1)
+    return ""
+
 
 
 def date_ok(d):
     """源谱里有 422 局日期明显错误（如 2026 年还在下的旧谱），选局时不展示。"""
-    m = ISO_DATE.match(d or "")
-    return bool(m) and 1900 <= int(m.group(1)) <= 2025
+    return bool(norm_date(d))
 
 
 def load_games():
-    """读 games_clean（元信息）+ parsed（着手），按棋手建索引；无子棋局剔除。"""
-    mc = os.path.getmtime(os.path.join(WORK, "games_clean.jsonl"))
+    """读 games_clean（元信息）+ parsed（着手），按棋手建索引；无子棋局剔除。
+
+    新装环境没有档案时不能 500：返回空索引，前端提示「没有可复盘的存档对局」。
+    """
+    path = os.path.join(WORK, "games_clean.jsonl")
+    try:
+        mc = os.path.getmtime(path)
+    except OSError:
+        mc = -1.0
     if GDB["meta"] is not None and GDB["mtime"] == mc:
         return GDB
+    meta, by, mv = {}, {}, {}
+    if mc >= 0:
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    if not line.strip():
+                        continue
+                    g = json.loads(line)
+                    if (g.get("handicap") or 0) != 0:
+                        continue
+                    meta[g["id"]] = g
+                    for nm in (g.get("black"), g.get("white")):
+                        if nm:
+                            by.setdefault(nm, []).append(g["id"])
+        except (OSError, ValueError):
+            pass
+        try:
+            with open(os.path.join(WORK, "parsed.jsonl"), encoding="utf-8") as f:
+                for line in f:
+                    if not line.strip():
+                        continue
+                    r = json.loads(line)
+                    i = r.get("id")
+                    if i in meta and r.get("mv"):
+                        mv[i] = r["mv"]
+        except (OSError, ValueError):
+            pass
+    GDB.update(meta=meta, mv=mv, by=by, mtime=mc)
+    return GDB
     meta, by = {}, {}
     for line in open(os.path.join(WORK, "games_clean.jsonl"), encoding="utf-8"):
         g = json.loads(line)
@@ -1096,11 +1183,13 @@ class Handler(SimpleHTTPRequestHandler):
                 continue
             if not date_ok(m.get("date")):
                 continue
-            out.append(dict(id=gid, date=m.get("date"), event=m.get("event"),
+            out.append(dict(id=gid, date=norm_date(m.get("date")), event=m.get("event"),
                             black=m.get("black"), white=m.get("white"),
                             result=m.get("result"), moves=n, komi=m.get("komi")))
         out.sort(key=lambda r: date_key(r.get("date")), reverse=True)
-        return dict(player=player, n=len(out), games=out[:limit])
+        # n 是「能点开复盘的局数」（手数 100–420 且日期可识别），n_all 是档案里的全部对局
+        return dict(player=player, n=len(out), n_all=len(g["by"].get(player) or []),
+                    games=out[:limit])
 
     def moves_of(self, gid):
         """整盘着手（GTP 着法字符串），给前端的回放/复盘用。"""
@@ -1114,7 +1203,7 @@ class Handler(SimpleHTTPRequestHandler):
         m = g["meta"].get(gid) or {}
         mv = [to_gtp(v) for _, v in split_mv(raw)]
         return dict(id=gid, black=m.get("black"), white=m.get("white"),
-                    date=m.get("date"), event=m.get("event"), result=m.get("result"),
+                    date=norm_date(m.get("date")), event=m.get("event"), result=m.get("result"),
                     komi=m.get("komi") or 7.5, size=m.get("size") or 19,
                     n=len(mv), moves=mv)
 
@@ -1208,7 +1297,7 @@ class Handler(SimpleHTTPRequestHandler):
             dev=[dict(t=r["t"], move=r["move"], rank=r["rank"], best=r["best"]) for r in dev],
         )
         return dict(id=gid, black=m.get("black"), white=m.get("white"),
-                    date=m.get("date"), event=m.get("event"), result=m.get("result"),
+                    date=norm_date(m.get("date")), event=m.get("event"), result=m.get("result"),
                     komi=m.get("komi"), player=name, summary=summary, moves=rows)
 
     # ---- 多棋手对比 ----
