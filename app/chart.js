@@ -48,7 +48,8 @@
     const step = n <= 60 ? 10 : n <= 150 ? 25 : 50;
     const ticks = [];
     for (let t = 0; t <= n; t += step) ticks.push(t);
-    if (ticks[ticks.length - 1] !== n) ticks.push(n);
+    // 末尾那一格离前一个刻度太近时不再补，否则「100」和「101」会叠成「1001」
+    if (ticks[ticks.length - 1] !== n && n - ticks[ticks.length - 1] >= Math.max(2, step * 0.5)) ticks.push(n);
     const xlab = ticks.map((t) =>
       `<text x="${px(t).toFixed(1)}" y="${H - 9}" class="ax" text-anchor="middle">${t}</text>`).join("");
     const gridVals = [hi, 50, lo].filter((v, i, a) => a.indexOf(v) === i);

@@ -99,6 +99,22 @@ async function loadGames(name, wantGame) {
     gs.appendChild(o);
   }
   if (wantGame) {
+    // 深链指定的局可能不在最近 30 局里，单独补一条
+    if (![...gs.options].some(o => o.value === String(wantGame))) {
+      try {
+        const gm = await api("/api/game?id=" + encodeURIComponent(wantGame));
+        if (gm && gm.id) {
+          const isB = gm.black === name;
+          const o = document.createElement("option");
+          o.value = gm.id;
+          o.textContent = `${gm.date} · ${isB ? "执黑" : "执白"} vs ${isB ? gm.white : gm.black}`;
+          o.dataset.meta = JSON.stringify(Object.assign({}, gm, {
+            color: isB ? "B" : "W", opp: isB ? gm.white : gm.black,
+          }));
+          gs.appendChild(o);
+        }
+      } catch (e) { /* 下面统一提示 */ }
+    }
     if ([...gs.options].some(o => o.value === String(wantGame))) gs.value = String(wantGame);
     else {
       $("gmeta").textContent = "这局不在可复盘范围（手数 100–420、日期可识别），或不在该棋手名下。";
