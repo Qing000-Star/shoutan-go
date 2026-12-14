@@ -38,9 +38,28 @@ async function boot() {
   }
   const prefer = data.players.find(p => p.name === "Lee Sedol") || data.players[0];
   if (prefer) sel.value = prefer.name;
-  const wantPlayer = qs("player");
+  let wantPlayer = qs("player");
+  let wantGame = qs("game") || qs("id");   // ?id= 与 ?game= 等价，缺棋手名就向服务端反查
+  if (wantGame && !wantPlayer) {
+    try {
+      const gm = await api("/api/game?id=" + encodeURIComponent(wantGame));
+      if (!gm.player) {
+        $("gmeta").textContent = gm.err || "找不到这局棋。";
+        return;
+      }
+      wantPlayer = gm.player;
+      wantGame = gm.id;
+      if (![...sel.options].some(o => o.value === wantPlayer)) {
+        const o = document.createElement("option");
+        o.value = wantPlayer; o.textContent = wantPlayer;
+        sel.appendChild(o);
+      }
+    } catch (e) {
+      $("gmeta").textContent = "深链解析失败：" + e.message;
+      return;
+    }
+  }
   if (wantPlayer && [...sel.options].some(o => o.value === wantPlayer)) sel.value = wantPlayer;
-  const wantGame = qs("game");
   const rawStep = qs("step");                      // 缺省 = 走到终局；step=0 表示开局
   const wantStep = rawStep === null ? -1 : (parseInt(rawStep, 10) || 0);
   const wantCmp = qs("cmp");
@@ -79,7 +98,13 @@ async function loadGames(name, wantGame) {
     }));
     gs.appendChild(o);
   }
-  if (wantGame && [...gs.options].some(o => o.value === String(wantGame))) gs.value = String(wantGame);
+  if (wantGame) {
+    if ([...gs.options].some(o => o.value === String(wantGame))) gs.value = String(wantGame);
+    else {
+      $("gmeta").textContent = "这局不在可复盘范围（手数 100–420、日期可识别），或不在该棋手名下。";
+      return;
+    }
+  }
   gs.onchange = () => loadReview();
   await loadReview();
 }
@@ -132,17 +157,20 @@ async function loadReview() {
 function pct(v) { return (v * 100).toFixed(1) + "%"; }
 
 function renderSummary(s, meta, player) {
-  const better = s.hit1 - s.player_hit1;
+  const hasP = s.has_profile !== false && s.player_hit1 !== null && s.player_hit1 !== undefined;
+  const better = s.hit1 - (hasP ? s.player_hit1 : s.hit1);
   const sign = better >= 0 ? "+" : "−";
   const devs = (s.dev || []).slice(0, 3);
+  const baseLine = hasP
+    ? `他自己在 ${s.n_own} 手里的平均命中 ${pct(s.player_hit1)}，本局${better >= 0 ? "高于" : "低于"}其均值 ${sign}${(Math.abs(better) * 100).toFixed(1)}pp；全体棋手平均 ${pct(s.pop_hit1)}。`
+    : `这位棋手不在风格模型名单（档案里有名，但可用的典型着法样本不够），所以没有个人基线可比较；全体棋手平均 ${pct(s.pop_hit1)}。`;
   $("summary").innerHTML = `
     <div class="rv-kpi">
       <div class="kpi"><b>${pct(s.hit1)}</b><span>AI 首选命中</span></div>
       <div class="kpi"><b>${s.mean_rank.toFixed(2)}</b><span>平均名次</span></div>
       <div class="kpi"><b>×${s.human_mean.toFixed(2)}</b><span>人味均值</span></div>
     </div>
-    <p class="rv-note">他自己在 ${s.n_own} 手里的平均命中 ${pct(s.player_hit1)}，本局${better >= 0 ? "高于" : "低于"}其均值 ${sign}${(Math.abs(better) * 100).toFixed(1)}pp；
-    全体棋手平均 ${pct(s.pop_hit1)}。</p>
+    <p class="rv-note">${baseLine}</p>
     <h3 class="rv-sub">最大偏离</h3>
     <ul class="rv-dev">${devs.map(d => `
       <li><span class="dv-t">第 ${d.t} 手</span><span class="dv-mv">${d.move}</span>

@@ -867,6 +867,9 @@ def load_games():
                     g = json.loads(line)
                     if (g.get("handicap") or 0) != 0:
                         continue
+                    for k in ("result", "event", "black", "white"):
+                        if g.get(k):
+                            g[k] = fix_text(g[k])
                     meta[g["id"]] = g
                     for nm in (g.get("black"), g.get("white")):
                         if nm:
@@ -992,6 +995,18 @@ def komi_of(v, default=7.5):
         return float(default)
 
 
+_MOJI = re.compile(r"[ÃÂåæçèé¤]")
+def fix_text(s):
+    """老档案的文本被按 latin-1 二次解码过：'é»\x91è¶\x85æ\x97¶' → '黑超时'。"""
+    if not s or not _MOJI.search(s):
+        return s
+    try:
+        t = s.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return s
+    return t if re.search(r"[\u4e00-\u9fff]", t) else s
+
+
 class Handler(SimpleHTTPRequestHandler):
     engine = None
     analysis = None
@@ -1043,9 +1058,25 @@ class Handler(SimpleHTTPRequestHandler):
                         note="按 10 项可量化特征建档；仅统计意义上近似，不代表棋手本人。")
         if p == "/api/games":
             q = parse_qs(urlparse(self.path).query)
-            nm = resolve_player(q.get("player", [""])[0])
+            raw = q.get("player", [""])[0].strip()
+            # 名单外的档案名（古谱、无特征棋手）直接用原名查，别被 resolve 成空串
+            nm = resolve_player(raw) or raw
             limit = int(num(q.get("limit", ["30"])[0], 30, 1, 500, int))
             return self.games(nm or "", limit)
+        if p == "/api/game":
+            # 深链反查：只知道 id，也要能定位到棋手和这盘棋
+            q = parse_qs(urlparse(self.path).query)
+            gid = (q.get("id", [""])[0] or "").strip()
+            g = load_games()
+            m = g["meta"].get(gid)
+            if not m:
+                return dict(id=gid, player="", err="档案里没有这局（让子局、无着手或 id 写错）")
+            feats = (load_doc() or {}).get("players") or {}
+            sides = [x for x in (m.get("black"), m.get("white")) if x]
+            who = next((x for x in sides if x in feats), sides[0] if sides else "")
+            return dict(id=gid, player=who, black=m.get("black"), white=m.get("white"),
+                        date=norm_date(m.get("date")), event=m.get("event"),
+                        result=m.get("result"), moves=m.get("moves"), komi=m.get("komi"))
         if p == "/api/moves":
             q = parse_qs(urlparse(self.path).query)
             return self.moves_of(q.get("id", [""])[0])
@@ -1377,7 +1408,7 @@ class Handler(SimpleHTTPRequestHandler):
         hm = sum(r["human"] for r in own) / n_own
         dev = sorted(own, key=lambda r: -r["rank"])[:3]
         summary = dict(
-            n=len(rows), n_own=len(own), color=color,
+            n=len(rows), n_own=len(own), color=color, has_profile=bool(me),
             hit1=round(hit1, 4), hit3=round(hit3, 4), mean_rank=round(mr, 2),
             human_mean=round(hm, 3),
             player_hit1=me.get("hit1"), pop_hit1=(pop.get("hit1") or {}).get("mean"),
@@ -1386,7 +1417,7 @@ class Handler(SimpleHTTPRequestHandler):
         )
         return dict(id=gid, black=m.get("black"), white=m.get("white"),
                     date=norm_date(m.get("date")), event=m.get("event"), result=m.get("result"),
-                    komi=m.get("komi"), player=name, summary=summary, moves=rows)
+                    komi=komi_of(m.get("komi")), player=name, summary=summary, moves=rows)
 
     # ---- 多棋手对比 ----
     def compare(self, b):
