@@ -133,7 +133,9 @@ async function loadReview() {
   const player = $("player").value;
 
   state.loading = true;
-  $("gmeta").textContent = `${meta.event || "对局"} · ${meta.moves} 手 · 贴目 ${meta.komi ?? "?"} · ${meta.result || "?"}`;
+  const komiTxt = (meta.komi === null || meta.komi === undefined)
+    ? "贴目 未记录（按 7.5 估算）" : `贴目 ${meta.komi}`;
+  $("gmeta").textContent = `${meta.event || "对局"} · ${meta.moves} 手 · ${komiTxt} · ${meta.result || "?"}`;
   $("summary").innerHTML = `<p class="empty">正在分析 ${meta.moves} 手（约 ${(meta.moves * 0.022).toFixed(0)} 秒）…</p>`;
   $("moveList").innerHTML = `<p class="empty">分析中…</p>`;
 
