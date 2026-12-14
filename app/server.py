@@ -1109,6 +1109,11 @@ class Handler(SimpleHTTPRequestHandler):
             if r is None:
                 return self._json(dict(error="未知接口"), 404)
             return self._json(r)
+        # app/ 是静态根：下划线开头的临时产物、引擎日志、__pycache__ 不该被外部读到
+        segs = [x for x in p.split("/") if x]
+        if any(x.startswith(("_", ".")) or x in ("analysis_logs", "gtp_logs", "__pycache__")
+               for x in segs):
+            return self.send_error(404)
         if p in ("/desktop", "/desktop/"):
             self.path = "/desktop.html"
         if p in ("/", ""):
