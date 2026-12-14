@@ -26,6 +26,8 @@
 python run.py            # 自检 → 起服务 → 打开浏览器
 python run.py --check    # 只自检，不动服务
 python run.py --port 9000 --no-browser
+
+python tools/api_selftest.py   # 服务起来后：喂脏数据，确认没有 5xx
 ```
 
 需要 Python 3.8+，无第三方依赖（`http.server` + 标准库）。
