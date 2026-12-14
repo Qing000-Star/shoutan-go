@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手谈 · 复盘室</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <h1>手谈</h1>
+    <p class="tagline">复盘室 · 逐手对照</p>
+  </div>
+  <p class="status"><a class="back" href="index.html">← 回到对弈</a></p>
+</header>
+
+<main class="stage">
+  <section class="boardwrap">
+    <div class="boardframe">
+      <canvas id="board"></canvas>
+    </div>
+    <div class="ticker" id="record">尚未选局</div>
+    <div class="toolbar">
+      <button id="first" class="ghost" title="开局">⏮</button>
+      <button id="prev" class="ghost" title="上一手">◀</button>
+      <button id="play" class="ghost" title="自动播放">▶ 播放</button>
+      <button id="next" class="ghost" title="下一手">▶</button>
+      <button id="last" class="ghost" title="终局">⏭</button>
+      <button id="engineReview" class="ghost" title="用引擎逐手复盘">复盘</button>
+      <span class="turnstate" id="turnstate">第 0 手</span>
+    </div>
+  </section>
+
+  <aside class="rail">
+    <section class="block">
+      <h2>选局</h2>
+      <select id="player" aria-label="选择棋手"></select>
+      <select id="game" aria-label="选择对局"></select>
+      <p class="hint" id="gmeta">挑一位棋手，再挑一局他的棋。</p>
+    </section>
+
+    <section class="block">
+      <h2>这一手<span class="when" id="tri-when"></span></h2>
+      <div id="tri" class="tri">
+        <p class="empty">走到某一手，看「实际 / 引擎 / 棋风」三个答案。</p>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>本局概览</h2>
+      <div id="summary" class="summary">
+        <p class="empty">分析完成后，这里给出命中率、平均名次与三处最大偏离。</p>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>换人下<span class="when">同一局面</span></h2>
+      <select id="cmpPlayer" aria-label="选择对比棋手"></select>
+      <div id="cmpOut" class="cmpout">
+        <p class="empty">走到任意一手，看别人在这个局面会下在哪。</p>
+      </div>
+    </section>
+
+    <section class="block fill">
+      <h2>手顺<span class="when" id="when"></span>
+        <label class="chk"><input type="checkbox" id="onlyDev"><span>只看偏离</span></label>
+      </h2>
+      <div id="moveList" class="rvlist">
+        <p class="empty">—</p>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script src="board.js"></script>
+<script src="chart.js"></script>
+<script src="review.js"></script>
+</body>
+</html>

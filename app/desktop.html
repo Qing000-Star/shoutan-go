@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手谈 · 风格棋室</title>
+<link rel="stylesheet" href="desktop.css">
+</head>
+<body>
+<div class="win" id="win">
+
+  <div class="titlebar" id="titlebar">
+    <div class="tb-left">
+      <span class="logo">手</span>
+      <span class="tb-name">手谈</span>
+      <span class="tb-sub">风格棋室</span>
+      <span class="tb-badge" id="modeBadge">对弈</span>
+    </div>
+    <div class="tb-btns">
+      <button class="tbb" id="tbMin" title="最小化" aria-label="最小化"><svg width="10" height="10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button class="tbb" id="tbMax" title="最大化" aria-label="最大化"><svg width="10" height="10"><rect x="1.2" y="1.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button class="tbb close" id="tbClose" title="关闭" aria-label="关闭"><svg width="10" height="10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.3"/></svg></button>
+    </div>
+  </div>
+
+  <div class="menubar">
+    <div class="mb-items">
+      <button class="mb" data-menu="file">文件</button>
+      <button class="mb" data-menu="game">对局</button>
+      <button class="mb" data-menu="ana">分析</button>
+      <button class="mb" data-menu="view">视图</button>
+      <button class="mb" data-menu="help">帮助</button>
+    </div>
+    <div class="mb-right">
+      <span class="chip" id="chipEngine"><i></i>引擎待命</span>
+      <span class="chip" id="chipModel">b18c384</span>
+    </div>
+  </div>
+
+  <main class="body">
+    <nav class="rail">
+      <button class="railbtn on" data-view="play">
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="5.2"/><circle cx="15" cy="15" r="5.2" opacity=".45"/></svg>
+        <span>对弈</span>
+      </button>
+      <button class="railbtn" data-view="review">
+        <svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16"/><path d="M7 15l4-5 3 3 4-6" fill="none"/></svg>
+        <span>复盘</span>
+      </button>
+      <button class="railbtn" data-view="library">
+        <svg viewBox="0 0 24 24"><circle cx="10" cy="9" r="3.4"/><path d="M4 20c0-3.4 2.7-5.6 6-5.6s6 2.2 6 5.6" fill="none"/><path d="M18 8.5h4M18 12h4"/></svg>
+        <span>棋手</span>
+      </button>
+      <button class="railbtn" data-view="about">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="none"/><path d="M12 11v6M12 8.2v.2"/></svg>
+        <span>关于</span>
+      </button>
+    </nav>
+
+    <section class="stage">
+      <div class="boardwrap">
+        <div class="boardframe"><canvas id="board"></canvas></div>
+        <div class="floatbar">
+          <button class="fb" id="btnUndo" title="悔棋 (U)"><svg viewBox="0 0 24 24"><path d="M9 8H5V4"/><path d="M5 8a8 8 0 1 1 1.6 9" fill="none"/></svg>悔棋</button>
+          <button class="fb" id="btnPass" title="停一手">停一手</button>
+          <button class="fb" id="btnPredict" title="按棋风给候选 (P)"><svg viewBox="0 0 24 24"><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/><circle cx="12" cy="12" r="3"/></svg>他会怎么下</button>
+          <button class="fb" id="btnReview" title="引擎复盘 (R)"><svg viewBox="0 0 24 24"><path d="M5 19V5m0 14h14"/><path d="M8 15l3.5-4 2.5 2.4L18 8"/></svg>复盘</button>
+          <button class="fb" id="btnSgf" title="存 SGF">存 SGF</button>
+        </div>
+      </div>
+      <div class="turnline">
+        <span class="dot" id="turnDot"></span>
+        <span id="turnText">黑方落子</span>
+        <span class="sep"></span>
+        <span class="mono" id="plyText">第 0 手</span>
+        <span class="sep"></span>
+        <span class="mono" id="komiText">贴目 7.5</span>
+        <span class="grow"></span>
+        <span class="thinking" id="thinking" hidden><i></i>对手在想…</span>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="tabs">
+        <button class="tab on" data-tab="ana">分析</button>
+        <button class="tab" data-tab="cand">候选</button>
+        <button class="tab" data-tab="log">记录</button>
+      </div>
+
+      <div class="panes">
+        <div class="pane on" data-pane="ana">
+          <div class="who">
+            <div class="who-row"><span class="side b"></span><b id="nameB">你</b><span class="muted" id="rankB"></span></div>
+            <div class="who-row"><span class="side w"></span><b id="nameW">手谈 · 引擎</b><span class="muted" id="rankW"></span></div>
+          </div>
+          <div class="statgrid">
+            <div class="stat"><em>胜率</em><b id="sWin">—</b><i>黑方</i></div>
+            <div class="stat"><em>目差</em><b id="sLead">—</b><i>黑减白</i></div>
+            <div class="stat"><em>平均失分</em><b id="sLoss">—</b><i>每手</i></div>
+          </div>
+          <div class="card">
+            <div class="cardhead"><span>胜率曲线</span><span class="muted mono" id="curveMeta">引擎复盘后出现</span></div>
+            <canvas id="curve" height="132"></canvas>
+          </div>
+          <div class="card">
+            <div class="cardhead"><span>关键失误</span><span class="muted" id="blunderMeta"></span></div>
+            <div class="blunders" id="blunders"><p class="empty">点「复盘」，看这盘棋掉分最多的是哪几手。</p></div>
+          </div>
+          <p class="note" id="anaNote"></p>
+        </div>
+
+        <div class="pane" data-pane="cand">
+          <div class="pickrow">
+            <select id="persona" aria-label="选择棋手"></select>
+            <button class="ghost" id="btnAsk">问他</button>
+          </div>
+          <p class="hint" id="candHint">按所选棋手的棋谱统计，重排这一手的候选落点；百分比是该手在候选里的相对权重。</p>
+          <div class="cands" id="cands"><p class="empty">先落几手，或直接点「问他」。</p></div>
+          <div class="basis" id="basis"></div>
+        </div>
+
+        <div class="pane" data-pane="log">
+          <div class="logtools">
+            <select id="gamePick" aria-label="选择棋谱"></select>
+            <button class="ghost" id="btnLoad">载入</button>
+          </div>
+          <div class="movelist" id="movelist"><p class="empty">对弈记录会出现在这里；载入棋谱可逐步回放。</p></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span class="mono" id="stLeft">就绪</span>
+    <span class="grow"></span>
+    <span class="mono" id="stEngine">引擎 —</span>
+    <span class="mono" id="stLat">—</span>
+    <span class="mono">19 路 · 中国规则</span>
+  </footer>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script src="board.js"></script>
+<script src="desktop.js"></script>
+</body>
+</html>

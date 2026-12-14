@@ -1,0 +1,191 @@
+/* 手谈 · 风格棋室 —— 桌面端外壳与三栏布局 */
+:root{
+  --bg:#15161a; --chrome:#101115; --panel:#1c1e23; --card:#23262c;
+  --line:#2f333b; --line2:#3a3f48; --text:#e9e7e2; --muted:#98a0aa;
+  --gold:#c8a15e; --teal:#4aa8b0; --red:#e05a4e; --green:#5fa86b;
+  --shadow:0 18px 48px rgba(0,0,0,.55);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:13px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow:hidden}
+.mono{font-family:"Cascadia Code",ui-monospace,Consolas,monospace;font-size:11px;color:var(--muted)}
+.grow{flex:1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+.win{height:100vh;display:grid;grid-template-rows:40px 34px 1fr 28px;background:var(--bg)}
+
+/* ---------- 标题栏 ---------- */
+.titlebar{display:flex;align-items:center;justify-content:space-between;
+  background:var(--chrome);border-bottom:1px solid #0a0b0d;user-select:none}
+.tb-left{display:flex;align-items:center;gap:9px;padding-left:12px}
+.logo{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;
+  background:linear-gradient(160deg,#d8b877,#a8823d);color:#1a1206;font-weight:800;font-size:12px}
+.tb-name{font-weight:700;letter-spacing:.06em}
+.tb-sub{color:var(--muted);font-size:12px}
+.tb-badge{margin-left:6px;font-size:10.5px;padding:1px 7px;border-radius:9px;
+  color:#0f2118;background:#7fb98a;font-weight:700}
+.tb-badge.review{background:#d7b25f;color:#241a06}
+.tb-btns{display:flex;height:100%}
+.tbb{width:46px;height:40px;display:grid;place-items:center;color:#b9bec6}
+.tbb:hover{background:#1f2228;color:#fff}
+.tbb.close:hover{background:#c0392b;color:#fff}
+
+/* ---------- 菜单栏 ---------- */
+.menubar{display:flex;align-items:center;background:#181a1f;border-bottom:1px solid var(--line)}
+.mb-items{display:flex;padding-left:6px;height:100%}
+.mb{height:100%;padding:0 11px;font-size:12.5px;color:#c3c8d0}
+.mb:hover,.mb.open{background:#24272e;color:#fff}
+.mb-right{display:flex;gap:8px;margin-left:auto;padding-right:10px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);
+  border:1px solid var(--line);border-radius:11px;padding:1px 9px}
+.chip i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+.chip.off i{background:#6b7280;box-shadow:none}
+.chip.off{color:#7c828b}
+
+/* ---------- 三栏 ---------- */
+.body{display:grid;grid-template-columns:68px minmax(0,1fr) 366px;min-height:0}
+
+.rail{background:#17191e;border-right:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:4px}
+.railbtn{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;
+  padding:11px 0 9px;color:#8d949e;font-size:10.5px;letter-spacing:.02em;border-radius:0}
+.railbtn svg{width:20px;height:20px;fill:currentColor;stroke:currentColor;stroke-width:1.4;fill-opacity:.9;stroke-linecap:round;stroke-linejoin:round}
+.railbtn:hover{color:#d6d9de;background:#1e2026}
+.railbtn.on{color:var(--gold);background:linear-gradient(90deg,rgba(200,161,94,.14),transparent)}
+.railbtn.on:before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:2px;background:var(--gold);border-radius:2px}
+
+/* ---------- 棋盘区 ---------- */
+.stage{display:grid;grid-template-rows:minmax(0,1fr) auto;padding:16px 22px 8px;min-height:0;position:relative}
+.boardwrap{position:relative;display:grid;place-items:center;min-height:0}
+.boardframe{position:relative;height:100%;aspect-ratio:1/1;max-width:100%;
+  border-radius:10px;overflow:hidden;box-shadow:var(--shadow),0 0 0 1px rgba(0,0,0,.6),
+  0 0 0 7px #2a2118,0 0 0 8px #3a2f22}
+.boardframe canvas{display:block;width:100%;height:100%}
+
+.floatbar{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
+  display:flex;gap:2px;padding:5px;border-radius:12px;background:rgba(22,24,29,.9);
+  border:1px solid rgba(255,255,255,.09);box-shadow:0 10px 30px rgba(0,0,0,.45);
+  backdrop-filter:blur(8px)}
+.fb{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:8px;
+  font-size:12px;color:#cfd4db}
+.fb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fb:hover{background:#2b2f37;color:#fff}
+.fb.on{background:rgba(200,161,94,.16);color:var(--gold)}
+.fb:disabled{opacity:.4;cursor:default}
+
+.turnline{display:flex;align-items:center;gap:9px;padding:9px 2px 2px;color:#b9bec6;font-size:12px}
+.turnline .sep{width:1px;height:11px;background:var(--line2)}
+.dot{width:9px;height:9px;border-radius:50%;background:#111;border:1px solid #555}
+.dot.w{background:#f2efe6;border-color:#cfc9bb}
+.thinking{display:inline-flex;align-items:center;gap:7px;color:var(--gold);font-size:12px}
+.thinking i{width:11px;height:11px;border-radius:50%;border:2px solid rgba(200,161,94,.25);
+  border-top-color:var(--gold);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- 右栏 ---------- */
+.panel{background:var(--panel);border-left:1px solid var(--line);display:grid;grid-template-rows:40px minmax(0,1fr);min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 6px}
+.tab{padding:0 13px;height:40px;font-size:12.5px;color:#9aa1ab;border-bottom:2px solid transparent}
+.tab:hover{color:#dfe3e8}
+.tab.on{color:var(--gold);border-bottom-color:var(--gold)}
+.panes{position:relative;min-height:0}
+.pane{position:absolute;inset:0;overflow:auto;padding:14px;display:none}
+.pane.on{display:block}
+.pane::-webkit-scrollbar{width:9px}
+.pane::-webkit-scrollbar-thumb{background:#31353d;border-radius:5px;border:2px solid var(--panel)}
+
+.who{padding:2px 0 10px;display:grid;gap:6px}
+.who-row{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.who-row b{font-weight:600}
+.who-row .muted{color:var(--muted);font-size:11.5px;margin-left:auto}
+.side{width:11px;height:11px;border-radius:50%;background:#0b0c0e;border:1px solid #5a5f67}
+.side.w{background:#f4f1e8;border-color:#b8b2a4}
+
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.stat em{display:block;font-style:normal;font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+.stat b{display:block;font:600 19px/1.25 "Cascadia Code",ui-monospace,monospace;color:#f0eee8}
+.stat i{font-style:normal;font-size:10px;color:#6f7680}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 11px;margin-bottom:10px}
+.cardhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;font-size:12px;color:#cfd4db}
+#curve{width:100%;height:132px;display:block}
+
+.blunders{display:grid;gap:6px}
+.blunder{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;
+  padding:6px 8px;border-radius:8px;background:#1d2025;border:1px solid #2c3037;font-size:12px;cursor:pointer}
+.blunder:hover{background:#262a31;border-color:#3b414b}
+.blunder .ply{font-family:"Cascadia Code",monospace;font-size:11px;color:var(--muted)}
+.blunder .mv{color:#e4e2dc}
+.blunder .loss{font-family:"Cascadia Code",monospace;font-size:11.5px;color:#ff8f7a}
+.blunder.small .loss{color:#e8b86a}
+
+.note{margin:6px 0 0;font-size:11px;color:#7f868f;line-height:1.6}
+
+.pickrow{display:flex;gap:8px;margin-bottom:8px}
+select{flex:1;min-width:0;background:#1a1d22;color:var(--text);border:1px solid var(--line2);
+  border-radius:7px;padding:7px 9px;font:inherit;font-size:12px;outline:none}
+select:focus{border-color:var(--gold)}
+.ghost{padding:7px 12px;border:1px solid var(--line2);border-radius:7px;font-size:12px;color:#d3d7dd}
+.ghost:hover{border-color:var(--gold);color:var(--gold)}
+.hint{font-size:11px;color:#79808a;line-height:1.65;margin:0 0 10px}
+
+.cands{display:grid;gap:5px;margin-bottom:12px}
+.cand{display:grid;grid-template-columns:22px 46px 1fr 44px;gap:8px;align-items:center;
+  padding:6px 8px;border-radius:8px;font-size:12px}
+.cand:hover{background:#24272e}
+.cand .rk{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;
+  font-size:10.5px;color:#0f1115;background:#8d949e;font-weight:700}
+.cand.r1 .rk{background:var(--gold)}
+.cand .mv{font-family:"Cascadia Code",monospace;font-size:12px;color:#eae8e2}
+.cand .bar{height:5px;border-radius:3px;background:#2c3038;overflow:hidden}
+.cand .bar i{display:block;height:100%;background:linear-gradient(90deg,#3f7f86,#4aa8b0);border-radius:3px}
+.cand.r1 .bar i{background:linear-gradient(90deg,#a8823d,#d8b877)}
+.cand .pct{text-align:right;font-family:"Cascadia Code",monospace;font-size:11.5px;color:#b7bdc6}
+.basis{margin-top:8px;font-size:11px;color:#79808a;line-height:1.7;border-top:1px solid var(--line);padding-top:9px}
+
+.logtools{display:flex;gap:8px;margin-bottom:10px}
+.movelist{display:grid;gap:1px;font-size:12px}
+.mrow{display:grid;grid-template-columns:34px 16px 1fr auto;gap:6px;align-items:center;
+  padding:4px 6px;border-radius:6px;cursor:pointer;color:#c8ccd2}
+.mrow:hover{background:#252930}
+.mrow.on{background:#2b3038;color:#fff}
+.mrow .no{font-family:"Cascadia Code",monospace;font-size:10.5px;color:#7f868f;text-align:right}
+.mrow .st{width:9px;height:9px;border-radius:50%;background:#0b0c0e;border:1px solid #5a5f67}
+.mrow .st.w{background:#f4f1e8;border-color:#b8b2a4}
+.mrow .mv{font-family:"Cascadia Code",monospace;font-size:11.5px}
+.mrow .tag{font-size:10.5px;color:#8b929c}
+.mrow .tag.bad{color:#ff8f7a}
+.empty{color:#6f7680;font-size:11.5px;line-height:1.7;margin:4px 0}
+
+/* ---------- 状态栏 ---------- */
+.statusbar{display:flex;align-items:center;gap:16px;padding:0 12px;background:#181a1f;
+  border-top:1px solid var(--line);font-size:11px;color:#8b929c}
+
+/* ---------- 遮罩 / 关于 ---------- */
+.overlay{position:fixed;inset:0;background:rgba(8,9,11,.62);backdrop-filter:blur(3px);
+  display:grid;place-items:center;z-index:20}
+.overlay[hidden]{display:none}
+.sheet{width:min(560px,86vw);background:#1e2127;border:1px solid #343945;border-radius:14px;
+  padding:22px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6);font-size:13px;line-height:1.8;color:#d9dde3}
+.sheet h2{margin:0 0 6px;font-size:17px}
+.sheet p{margin:8px 0;color:#aeb5bf}
+.sheet b{color:#efece5}
+.sheet .kbd{font-family:"Cascadia Code",monospace;font-size:11px;background:#2a2e36;
+  border:1px solid #3a404b;border-radius:5px;padding:1px 6px;color:#cfd4db}
+.sheet .closeRow{display:flex;justify-content:flex-end;margin-top:14px}
+
+/* ---------- 菜单弹层 ---------- */
+.menu-pop{position:fixed;z-index:40;min-width:168px;padding:5px;background:#22252b;
+  border:1px solid #3a404b;border-radius:9px;box-shadow:0 14px 40px rgba(0,0,0,.55)}
+.menu-item{padding:7px 11px;border-radius:6px;font-size:12.5px;color:#d3d7dd;cursor:pointer}
+.menu-item:hover{background:#2e333c;color:#fff}
+.menu-sep{height:1px;margin:4px 6px;background:#343943}
+.cand.r2 .rk,.cand.r3 .rk{background:#aab0b9;color:#12141a}
+.blunder .dim,.cand .dim{color:#79808a;font-size:11px}
+.basis .warn{margin-top:4px;color:#e8b86a;font-size:11px}
+.basis .dim{color:#79808a;font-size:11px;margin-top:4px}
+.thinking[hidden]{display:none}
+.boardwrap{padding-bottom:48px}
+.floatbar{bottom:8px}

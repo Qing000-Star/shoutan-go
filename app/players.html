@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手谈 · 棋手库</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="libpage">
+<header class="masthead">
+  <div class="brand">
+    <h1>手谈</h1>
+    <p class="tagline">棋手库 · 建档与风格指纹</p>
+  </div>
+  <div class="headright">
+    <a class="back" href="index.html">对弈室 →</a>
+    <a class="back" href="review.html">复盘室 →</a>
+    <p class="status" id="status">载入中…</p>
+  </div>
+</header>
+
+<main class="lib">
+  <div class="lib-bar">
+    <label class="search">
+      <span>搜</span>
+      <input id="q" type="search" placeholder="名字、棋院：柯洁 / Ke Jie / 韩国棋院" autocomplete="off">
+    </label>
+    <div class="chips" id="chips">
+      <button data-f="all" class="on">全部</button>
+      <button data-f="roster">档案有名</button>
+      <button data-f="cohort">有百分位</button>
+      <button data-f="cn">有中文名</button>
+    </div>
+    <select id="sort" aria-label="排序">
+      <option value="games">按对局数</option>
+      <option value="rate">按胜率</option>
+      <option value="hit">按首位命中</option>
+      <option value="name">按名字</option>
+    </select>
+  </div>
+
+  <div class="lib-note" id="libnote"></div>
+  <div class="grid" id="grid"></div>
+  <p class="lib-foot">
+    这里列的是<b>能建模的棋手</b>，不是全部现役棋手。建档条件：2010 年后、有贴目、50–752 手之间、被标注过的对局不少于 12 局。
+    每项特征都是"相对 AI 策略先验的统计偏离"，<b>不是</b>棋手本人的自我描述。
+  </p>
+</main>
+
+<aside class="drawer" id="drawer" hidden aria-label="棋手档案">
+  <button class="drawer-x" id="drawerx" aria-label="关闭">×</button>
+  <div id="drawerbody"></div>
+</aside>
+
+<script src="players.js"></script>
+</body>
+</html>

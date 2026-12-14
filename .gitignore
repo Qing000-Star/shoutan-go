@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+
+# 数据与引擎：体积大 / 有授权约束，不进仓库
+围棋棋谱档案/
+engine/
+_work/
+_shots/
+_diag/
+analysis_logs/
+gtp_logs/

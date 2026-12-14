@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手谈 · 棋手风格模拟</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <h1>手谈</h1>
+    <p class="tagline">棋手风格模拟对弈</p>
+  </div>
+  <div class="headright">
+    <a class="back" href="players.html">棋手库 →</a>
+    <a class="back" href="review.html">复盘室 →</a>
+    <p class="status" id="status">就绪</p>
+  </div>
+</header>
+
+<main class="stage">
+  <section class="boardwrap">
+    <div class="boardframe">
+      <canvas id="board"></canvas>
+    </div>
+    <div class="ticker" id="record" aria-label="着手记录">尚未落子</div>
+    <div class="toolbar">
+      <button id="undo" class="ghost">悔棋</button>
+      <button id="pass" class="ghost">停一手</button>
+      <button id="savesgf" class="ghost">存 SGF</button>
+      <button id="share" class="ghost">复制局面</button>
+      <button id="postgame" class="ghost">复盘</button>
+      <button id="analyze" class="primary">他会怎么下</button>
+      <span class="turnstate" id="turnstate">黑方落子</span>
+    </div>
+  </section>
+
+  <aside class="rail">
+    <section class="block">
+      <h2>对手</h2>
+      <select id="player" aria-label="选择对手"></select>
+      <div class="cmp-sel">
+        <select id="cmpA" aria-label="对比棋手一"></select>
+        <select id="cmpB" aria-label="对比棋手二"></select>
+      </div>
+      <div class="seg" id="strength" role="group" aria-label="引擎强度">
+        <button data-v="80">业余</button>
+        <button data-v="400" class="on">中等</button>
+        <button data-v="1600">职业</button>
+      </div>
+      <p class="hint" id="plhint">对弈由引擎落子；「他会怎么下」按所选棋手的棋谱统计重排候选。</p>
+    </section>
+
+    <section class="block grow">
+      <h2>他会怎么下<span class="when" id="when"></span></h2>
+      <div id="predict" class="predict">
+        <p class="empty">先摆几手，再问他这一手会落在哪。</p>
+      </div>
+    </section>
+
+  </aside>
+</main>
+
+<script src="board.js"></script>
+<script src="chart.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
